@@ -94,6 +94,44 @@ fit = lm(price ~ stars + borough, data = nyc_airbnb)
 broom::tidy(fit)
 ```
 
+## Diagnostics
+
+Based on the fit model, what is the redisual for each observation
+
+```{r}
+modelr::add_residuals(nyc_airbnb, fit) |>
+  ggplot(aes(x = borough, y = resid)) +
+  geom_violin() +
+  ylim(-500, 1500)
+
+nyc_airbnb |>
+  modelr::add_residuals(fit) |>
+  ggplot(aes(x = stars, y = resid)) +
+  geom_point() +
+  facet_wrap(. ~ borough)
+```
+
+residuals are pretty skewed...
+
+
+## Hypothesis tests
+
+This does t-test by default
+
+```{r}
+fit |>
+  broom::tidy()
+```
+
+What about the significance of borough?
+
+```{r}
+fit_null = lm(price ~ stars, data = nyc_airbnb)
+fit_alt = lm(price ~ stars + borough, data = nyc_airbnb)
+
+anova(fit_null, fit_alt) |> 
+  broom::tidy()
+```
 
 
 
