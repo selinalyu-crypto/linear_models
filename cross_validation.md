@@ -101,6 +101,109 @@ rmse(wiggly_mod, test_df)
 
     ## [1] 0.289051
 
+## Cross validation using `modelr`
+
+``` r
+cv_df = 
+  crossv_mc(nonlin_df, 100)
+
+cv_df |> pull(train) |> nth(1) |> as_tibble()
+```
+
+    ## # A tibble: 79 × 3
+    ##       id      x       y
+    ##    <int>  <dbl>   <dbl>
+    ##  1     1 0.266   1.11  
+    ##  2     2 0.372   0.764 
+    ##  3     3 0.573   0.358 
+    ##  4     4 0.908  -3.04  
+    ##  5     6 0.898  -1.99  
+    ##  6     7 0.945  -3.27  
+    ##  7     8 0.661  -0.615 
+    ##  8     9 0.629   0.0878
+    ##  9    10 0.0618  0.392 
+    ## 10    11 0.206   1.63  
+    ## # ℹ 69 more rows
+
+``` r
+cv_df |> pull(test) |> nth(1) |> as_tibble()
+```
+
+    ## # A tibble: 21 × 3
+    ##       id      x      y
+    ##    <int>  <dbl>  <dbl>
+    ##  1     5 0.202   1.33 
+    ##  2    12 0.177   0.836
+    ##  3    19 0.380   0.982
+    ##  4    22 0.212   0.710
+    ##  5    28 0.382   0.932
+    ##  6    31 0.482   0.498
+    ##  7    37 0.794  -1.12 
+    ##  8    42 0.647   0.158
+    ##  9    47 0.0233 -0.148
+    ## 10    56 0.0995  1.13 
+    ## # ℹ 11 more rows
+
+``` r
+cv_df =
+  cv_df |> 
+  mutate(
+    train = map(train, as_tibble),
+    test = map(test, as_tibble))
+```
+
+fit models and rmses for them
+
+``` r
+cv_df = 
+  cv_df |> 
+  mutate(
+    linear_mod  = map(train, \(df) lm(y ~ x, data = df)),
+    smooth_mod  = map(train, \(df) gam(y ~ s(x), data = df)),
+    wiggly_mod  = map(train, \(df) gam(y ~ s(x, k = 30), sp = 10e-6, data = df))) |> 
+  mutate(
+    rmse_linear = map2_dbl(linear_mod, test, \(mod, df) rmse(model = mod, data = df)),
+    rmse_smooth = map2_dbl(smooth_mod, test, \(mod, df) rmse(model = mod, data = df)),
+    rmse_wiggly = map2_dbl(wiggly_mod, test, \(mod, df) rmse(model = mod, data = df)))
+```
+
+what do these results say about mode choice?
+
+``` r
+cv_df |> 
+  select(starts_with("rmse")) |> 
+  pivot_longer(
+    everything(),
+    names_to = "model", 
+    values_to = "rmse",
+    names_prefix = "rmse_") |> 
+  mutate(model = fct_inorder(model)) |> 
+  ggplot(aes(x = model, y = rmse)) + geom_violin()
+```
+
+<img src="cross_validation_files/figure-gfm/unnamed-chunk-11-1.png" width="90%" />
+
+Compute averages …
+
+``` r
+cv_df |> 
+  select(starts_with("rmse")) |> 
+  pivot_longer(
+    everything(),
+    names_to = "model", 
+    values_to = "rmse",
+    names_prefix = "rmse_") |> 
+  group_by(model) |>
+  summarize(avg_rmse = mean(rmse))
+```
+
+    ## # A tibble: 3 × 2
+    ##   model  avg_rmse
+    ##   <chr>     <dbl>
+    ## 1 linear    0.718
+    ## 2 smooth    0.289
+    ## 3 wiggly    0.354
+
 ``` r
 data("lidar")
 
@@ -114,4 +217,4 @@ lidar_df |>
   geom_point()
 ```
 
-<img src="cross_validation_files/figure-gfm/unnamed-chunk-8-1.png" width="90%" />
+<img src="cross_validation_files/figure-gfm/unnamed-chunk-13-1.png" width="90%" />
