@@ -66,6 +66,36 @@ broom::tidy(fit) |>
   knitr::kable(digits = 3)
 ```
 
+## Be in control of factors
+
+```{r}
+nyc_airbnb =
+  nyc_airbnb |>
+  mutate(
+    borough = fct_infreq(borough),
+    room_type = fct_infreq(room_type)
+  )
+```
+
+if look at the plot again (order of borough) -- now borough is in order of the frequency of observation
+Manhattan has the highest frequency -- first
+
+```{r}
+nyc_airbnb |> 
+  ggplot(aes(x = stars, y = price, color = borough)) +
+  geom_point()
+```
+
+if refit model -- Manhattan is now the reference group
+
+```{r}
+fit = lm(price ~ stars + borough, data = nyc_airbnb)
+
+broom::tidy(fit)
+```
+
+
+
 
 
 
