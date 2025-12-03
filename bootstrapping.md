@@ -290,3 +290,84 @@ sim_df_nonconst |>
     ##   <chr>         <dbl>
     ## 1 (Intercept)  0.0790
     ## 2 x            0.104
+
+``` r
+sim_df_const |> 
+  modelr::bootstrap(n = 1000) |> 
+  mutate(
+    models = map(strap, \(df) lm(y ~ x, data = df)),
+    results = map(models, broom::tidy)) |> 
+  select(-strap, -models) |> 
+  unnest(results) |> 
+  group_by(term) |> 
+  summarize(boot_se = sd(estimate))
+```
+
+    ## # A tibble: 2 × 2
+    ##   term        boot_se
+    ##   <chr>         <dbl>
+    ## 1 (Intercept)  0.101 
+    ## 2 x            0.0737
+
+## nyc airbnb
+
+``` r
+data("nyc_airbnb")
+
+nyc_airbnb = 
+  nyc_airbnb |> 
+  mutate(stars = review_scores_location / 2) |> 
+  rename(
+    borough = neighbourhood_group,
+    neighborhood = neighbourhood) |> 
+  filter(borough != "Staten Island") |> 
+  drop_na(price, stars) |> 
+  select(price, stars, borough, neighborhood, room_type)
+```
+
+``` r
+nyc_airbnb |> 
+  ggplot(aes(x = stars, y = price, color = room_type)) + 
+  geom_point() 
+```
+
+<img src="bootstrapping_files/figure-gfm/unnamed-chunk-17-1.png" width="90%" />
+
+``` r
+nyc_airbnb |> 
+  filter(borough == "Manhattan") |> 
+  modelr::bootstrap(n = 1000) |> 
+  mutate(
+    models = map(strap, \(df) lm(price ~ stars + room_type, data = df)),
+    results = map(models, broom::tidy)) |> 
+  select(results) |> 
+  unnest(results) |> 
+  filter(term == "stars") |> 
+  ggplot(aes(x = estimate)) + geom_density() 
+```
+
+<img src="bootstrapping_files/figure-gfm/unnamed-chunk-18-1.png" width="90%" />
+
+``` r
+nyc_airbnb |> 
+  filter(borough == "Manhattan") |> 
+  modelr::bootstrap(n = 1000) |> 
+  mutate(
+    models = map(strap, \(df) lm(price ~ stars + room_type, data = df)),
+    results = map(models, broom::tidy)) |> 
+  select(results) |> 
+  unnest(results) |> 
+  group_by(term) |>
+  summarize (
+    mean_est = mean(estimate),
+    sd_est = sd(estimate)
+  )
+```
+
+    ## # A tibble: 4 × 3
+    ##   term                  mean_est sd_est
+    ##   <chr>                    <dbl>  <dbl>
+    ## 1 (Intercept)               96.1  31.3 
+    ## 2 room_typePrivate room   -124.    3.55
+    ## 3 room_typeShared room    -154.    3.06
+    ## 4 stars                     27.0   6.36
